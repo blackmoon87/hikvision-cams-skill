@@ -83,7 +83,11 @@ python3 scripts/hikvision_cams.py vlc --ip 192.168.50.10 --ch 101
 
 ### و) تشغيل السيرفر المحلي للعرض الخفيف (قائمة الشبكات + قائمة الكاميرات)
 ```bash
+# اكتشاف تلقائي كامل للشبكة المحلية وشبكات MikroTik
 python3 scripts/live_server.py --port 8765
+
+# أو تحديد شبكات معينة لتسريع التحميل عبر --subnets (أو HIK_SUBNETS في .env)
+python3 scripts/live_server.py --port 8765 --subnets 192.168.50,192.168.60,172.16.0
 ```
 ثم افتح المتصفح على: `http://127.0.0.1:8765`
 - تحتوي الصفحة على قائمتين جنباً إلى جنب: **Networks List** (قائمة الشبكات) و**Cameras List** (قائمة الكاميرات).

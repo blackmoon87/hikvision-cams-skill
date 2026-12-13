@@ -34,7 +34,7 @@ Zero-dependency macOS/Linux toolkit for discovering Hikvision IP cameras & NVRs 
 | Capture a live snapshot from one camera or NVR channel | `python3 scripts/hikvision_cams.py snap --ip <IP> --ch 101` |
 | Capture live snapshots from all channels of an NVR | `python3 scripts/hikvision_cams.py snap-nvr --nvr <NVR_IP> --all` |
 | Open live RTSP stream in VLC | `python3 scripts/hikvision_cams.py vlc --ip <IP> --ch 101` |
-| Start local Low-Frame Image Viewer web dashboard (`5s / 10s / 30s`, Networks List + Cameras List, zero ffmpeg) | `python3 scripts/live_server.py` → `http://127.0.0.1:8765` |
+| Start local Low-Frame Image Viewer web dashboard (`5s / 10s / 30s`, Networks List + Cameras List, zero ffmpeg) | `python3 scripts/live_server.py` (or add `--subnets 192.168.50,192.168.60,172.16.0`) → `http://127.0.0.1:8765` |
 | Machine-readable JSON output for agent pipelines | Append `--json` to any command |
 
 ---

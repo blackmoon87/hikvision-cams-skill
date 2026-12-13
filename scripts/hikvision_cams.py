@@ -49,6 +49,14 @@ def resolve_credentials(args: argparse.Namespace) -> tuple[str, str]:
     return user, password
 
 
+def resolve_subnets(raw_flag: str = "") -> list[str]:
+    """Resolve optional /24 subnet prefixes from --subnets flag, HIK_SUBNETS env, or .env."""
+    skill_root = Path(__file__).resolve().parent.parent
+    dotenv = load_env_file(skill_root / ".env")
+    raw = raw_flag or os.environ.get("HIK_SUBNETS") or dotenv.get("HIK_SUBNETS", "")
+    return [re.sub(r"(?:\.0)?/\d+$", "", s.strip()) for s in raw.split(",") if s.strip()]
+
+
 def detect_local_subnet() -> str | None:
     """Detect the active IPv4 /24 subnet prefix (e.g. '192.168.50')."""
     try:
@@ -242,8 +250,9 @@ def cmd_discover(args: argparse.Namespace) -> int:
     local_prefix = detect_local_subnet()
     sadp_hits = sadp_discover()
 
-    if args.subnets:
-        subnets = [re.sub(r"(?:\.0)?/\d+$", "", s.strip()) for s in args.subnets.split(",") if s.strip()]
+    configured_subnets = resolve_subnets(args.subnets)
+    if configured_subnets:
+        subnets = configured_subnets
     else:
         subnets = [local_prefix] if local_prefix else []
         if not args.local_only:

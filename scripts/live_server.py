@@ -221,7 +221,7 @@ def main() -> int:
         print("Error: Provide credentials via --user/--pass, HIK_USER/HIK_PASS, or .env", file=sys.stderr)
         return 2
 
-    subnets = [re.sub(r"(?:\.0)?/\d+$", "", s.strip()) for s in args.subnets.split(",") if s.strip()] or None
+    subnets = hik.resolve_subnets(args.subnets) or None
     inventory = CameraInventory(user=user, password=password, subnets_override=subnets)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(inventory))
 

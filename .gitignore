@@ -1,0 +1,15 @@
+# Secrets & local credentials (NEVER commit)
+.env
+*.env
+!.env.example
+
+# Captured camera snapshots
+snapshots/
+*.jpg
+*.jpeg
+*.png
+
+# Python & macOS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store

@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hikvision Low-Frame Camera Viewer</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --surface: #121826;
+    --surface-2: #1a2234;
+    --border: #263147;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --accent: #3b82f6;
+    --accent-soft: rgba(59, 130, 246, 0.16);
+    --live: #22c55e;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --border: #d8e0ec;
+      --text: #0f172a;
+      --muted: #52627a;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+    }
+  }
+  [data-theme="light"] {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #eef2f7;
+    --border: #d8e0ec;
+    --text: #0f172a;
+    --muted: #52627a;
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow-x: hidden; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+  .app { display: grid; grid-template-rows: 54px 1fr; height: 100vh; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--live); box-shadow: 0 0 8px var(--live); }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 6px 10px; }
+  .seg button + button { border-left: 1px solid var(--border); }
+  button, select, input {
+    font: inherit; color: var(--text); background: var(--surface-2);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 11px;
+  }
+  button { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .workspace { display: grid; grid-template-columns: 230px 280px 1fr; min-height: 0; }
+  .panel {
+    display: flex; flex-direction: column; min-height: 0;
+    border-right: 1px solid var(--border); background: var(--surface);
+  }
+  .panel-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-weight: 600; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+  }
+  .search-box { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .search-box input { width: 100%; padding: 7px 10px; font-size: 13px; }
+  .list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 5px; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 11px; border-radius: var(--radius); cursor: pointer;
+    border: 1px solid transparent; background: transparent; text-align: left; width: 100%;
+  }
+  .item:hover { background: var(--surface-2); }
+  .item.selected { background: var(--accent-soft); border-color: var(--accent); }
+  .item-title { font-weight: 600; font-size: 13.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .item-col { min-width: 0; flex: 1; }
+  .badge {
+    font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); flex-shrink: 0;
+  }
+  .item.selected .badge { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .stage { display: flex; flex-direction: column; min-height: 0; background: var(--bg); padding: 14px; gap: 12px; }
+  .stage-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px;
+  }
+  .stage-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .live-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 700; background: rgba(34,197,94,0.15); color: var(--live);
+  }
+  .live-pill.idle { background: var(--surface-2); color: var(--muted); }
+  .grid-wrap { flex: 1; min-height: 0; display: grid; gap: 10px; grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  .grid-wrap.quad { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(2, 1fr); }
+  .video-card {
+    position: relative; background: #05070c; border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; display: flex; align-items: center; justify-content: center;
+    min-height: 220px;
+  }
+  .video-card img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video-overlay {
+    position: absolute; top: 8px; left: 8px; right: 8px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
+  }
+  .video-label {
+    background: rgba(11, 15, 23, 0.78); color: #fff; padding: 4px 10px; border-radius: 6px;
+    font-size: 12px; font-weight: 600; backdrop-filter: blur(4px);
+  }
+  .video-close {
+    pointer-events: auto; background: rgba(239, 68, 68, 0.85); color: #fff; border: none;
+    border-radius: 6px; padding: 3px 8px; font-size: 11.5px; font-weight: 700;
+  }
+  .empty { color: var(--muted); text-align: center; padding: 32px 16px; line-height: 1.6; }
+  @media (max-width: 960px) {
+    .workspace { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; overflow-y: auto; }
+    .panel { border-right: none; border-bottom: 1px solid var(--border); max-height: 220px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="dot"></span>
+      <span>Hikvision Frame Viewer</span>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Refresh Interval">
+        <button data-interval="5" class="active" title="Refresh every 5 seconds">5s</button>
+        <button data-interval="10" title="Refresh every 10 seconds">10s</button>
+        <button data-interval="30" title="Refresh every 30 seconds">30s</button>
+      </div>
+      <button id="btnSingle" class="active" title="Single Camera View">1x</button>
+      <button id="btnQuad" title="2x2 Grid View">2x2</button>
+      <button id="btnScan" class="primary">Rescan</button>
+      <button id="btnTheme" title="Toggle Theme">Theme</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- LIST 1: NETWORKS LIST -->
+    <section class="panel" aria-label="Networks List">
+      <div class="panel-head">
+        <span>Networks List</span>
+        <span id="netCount" class="badge">0</span>
+      </div>
+      <div id="netList" class="list">
+        <div class="empty">Scanning networks...</div>
+      </div>
+    </section>
+
+    <!-- LIST 2: CAMERAS LIST -->
+    <section class="panel" aria-label="Cameras List">
+      <div class="panel-head">
+        <span>Cameras List</span>
+        <span id="camCount" class="badge">0</span>
+      </div>
+      <div class="search-box">
+        <input id="camFilter" type="search" placeholder="Filter by name or IP...">
+      </div>
+      <div id="camList" class="list">
+        <div class="empty">Select a network</div>
+      </div>
+    </section>
+
+    <!-- LOW-FRAME IMAGE VIEWER STAGE -->
+    <section class="stage" aria-label="Camera Viewer">
+      <div class="stage-bar">
+        <div class="stage-meta">
+          <span id="livePill" class="live-pill idle">IDLE</span>
+          <strong id="stageTitle">Select a camera to view live frames</strong>
+        </div>
+        <div class="controls">
+          <button id="btnRefreshNow" disabled>Refresh Now</button>
+          <button id="btnSnap" disabled>Download</button>
+          <button id="btnFull" disabled>Fullscreen</button>
+          <button id="btnStop" disabled>Stop</button>
+        </div>
+      </div>
+      <div id="gridWrap" class="grid-wrap">
+        <div class="video-card">
+          <div class="empty">Choose a network from <b>Networks List</b>, then click any camera in <b>Cameras List</b>. Frames auto-refresh every <b>5s / 10s / 30s</b>.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const state = {
+  networks: [],
+  selectedNet: "__ALL__",
+  filter: "",
+  mode: "single",
+  intervalSec: 5,
+  activeCams: [],
+  timerId: null,
+};
+
+const elNetList = document.getElementById("netList");
+const elCamList = document.getElementById("camList");
+const elNetCount = document.getElementById("netCount");
+const elCamCount = document.getElementById("camCount");
+const elGridWrap = document.getElementById("gridWrap");
+const elLivePill = document.getElementById("livePill");
+const elStageTitle = document.getElementById("stageTitle");
+const elBtnRefresh = document.getElementById("btnRefreshNow");
+const elBtnSnap = document.getElementById("btnSnap");
+const elBtnFull = document.getElementById("btnFull");
+const elBtnStop = document.getElementById("btnStop");
+
+function snapUrl(cam) {
+  const q = new URLSearchParams({ ip: cam.ip, ch: cam.stream_id || "101", nvr: cam.nvr || "" });
+  return `/api/snapshot?${q.toString()}&_t=${Date.now()}`;
+}
+
+function allCameras() {
+  return state.networks.flatMap(n => n.cameras.map(c => ({ ...c, subnet: n.subnet, nvr: n.nvr })));
+}
+
+function renderNetworks() {
+  const totalCams = allCameras().length;
+  elNetCount.textContent = String(state.networks.length);
+  elNetList.innerHTML = "";
+
+  const allBtn = document.createElement("button");
+  allBtn.className = `item ${state.selectedNet === "__ALL__" ? "selected" : ""}`;
+  allBtn.innerHTML = `<div class="item-col"><div class="item-title">All Networks</div><div class="item-sub">${state.networks.length} subnets</div></div><span class="badge">${totalCams}</span>`;
+  allBtn.onclick = () => { state.selectedNet = "__ALL__"; renderNetworks(); renderCameras(); };
+  elNetList.appendChild(allBtn);
+
+  for (const net of state.networks) {
+    const btn = document.createElement("button");
+    btn.className = `item ${state.selectedNet === net.subnet ? "selected" : ""}`;
+    btn.innerHTML = `
+      <div class="item-col">
+        <div class="item-title">${net.label || net.subnet}</div>
+        <div class="item-sub">${net.subnet}${net.nvr ? " · NVR " + net.nvr : ""}</div>
+      </div>
+      <span class="badge">${net.cameras.length}</span>
+    `;
+    btn.onclick = () => { state.selectedNet = net.subnet; renderNetworks(); renderCameras(); };
+    elNetList.appendChild(btn);
+  }
+}
+
+function renderCameras() {
+  const pool = state.selectedNet === "__ALL__"
+    ? allCameras()
+    : (state.networks.find(n => n.subnet === state.selectedNet)?.cameras || []).map(c => ({
+        ...c,
+        subnet: state.selectedNet,
+        nvr: state.networks.find(n => n.subnet === state.selectedNet)?.nvr || ""
+      }));
+
+  const q = state.filter.trim().toLowerCase();
+  const filtered = q
+    ? pool.filter(c => (c.name || "").toLowerCase().includes(q) || (c.ip || "").includes(q) || String(c.channel || "").includes(q))
+    : pool;
+
+  elCamCount.textContent = String(filtered.length);
+  elCamList.innerHTML = "";
+
+  if (!filtered.length) {
+    elCamList.innerHTML = `<div class="empty">No cameras found</div>`;
+    return;
+  }
+
+  for (const cam of filtered) {
+    const key = `${cam.ip}:${cam.stream_id}:${cam.nvr}`;
+    const isPlaying = state.activeCams.some(a => `${a.ip}:${a.stream_id}:${a.nvr}` === key);
+    const btn = document.createElement("button");
+    btn.className = `item ${isPlaying ? "selected" : ""}`;
+    btn.innerHTML = `
+      <div class="item-col">
+        <div class="item-title">${cam.name || "Camera " + cam.channel}</div>
+        <div class="item-sub">${cam.ip} · ch${cam.channel || 1}</div>
+      </div>
+      <span class="badge">${isPlaying ? "ON" : "View"}</span>
+    `;
+    btn.onclick = () => openCamera(cam);
+    elCamList.appendChild(btn);
+  }
+}
+
+function openCamera(cam) {
+  const key = `${cam.ip}:${cam.stream_id}:${cam.nvr}`;
+  if (state.mode === "single") {
+    state.activeCams = [cam];
+  } else {
+    const exists = state.activeCams.findIndex(a => `${a.ip}:${a.stream_id}:${a.nvr}` === key);
+    if (exists >= 0) {
+      state.activeCams.splice(exists, 1);
+    } else {
+      if (state.activeCams.length >= 4) state.activeCams.shift();
+      state.activeCams.push(cam);
+    }
+  }
+  renderCameras();
+  renderStage();
+}
+
+function refreshAllFrames() {
+  const cards = elGridWrap.querySelectorAll(".video-card[data-idx]");
+  cards.forEach(card => {
+    const idx = Number(card.dataset.idx);
+    const cam = state.activeCams[idx];
+    if (!cam) return;
+    const img = card.querySelector("img");
+    const tsEl = card.querySelector(".frame-ts");
+    const url = snapUrl(cam);
+    const loader = new Image();
+    loader.onload = () => {
+      img.src = url;
+      if (tsEl) tsEl.textContent = new Date().toLocaleTimeString();
+    };
+    loader.src = url;
+  });
+}
+
+function restartTimer() {
+  if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+  if (state.activeCams.length > 0) {
+    state.timerId = setInterval(refreshAllFrames, state.intervalSec * 1000);
+  }
+}
+
+function renderStage() {
+  elGridWrap.className = `grid-wrap ${state.mode === "quad" ? "quad" : ""}`;
+  elGridWrap.innerHTML = "";
+
+  const hasActive = state.activeCams.length > 0;
+  elLivePill.className = `live-pill ${hasActive ? "" : "idle"}`;
+  elLivePill.textContent = hasActive ? `● EVERY ${state.intervalSec}s` : "IDLE";
+  elBtnRefresh.disabled = !hasActive;
+  elBtnSnap.disabled = !hasActive;
+  elBtnFull.disabled = !hasActive;
+  elBtnStop.disabled = !hasActive;
+
+  if (!hasActive) {
+    restartTimer();
+    elStageTitle.textContent = "Select a camera to view live frames";
+    elGridWrap.innerHTML = `<div class="video-card"><div class="empty">Choose a network from <b>Networks List</b>, then click any camera in <b>Cameras List</b>. Frames auto-refresh every <b>5s / 10s / 30s</b>.</div></div>`;
+    return;
+  }
+
+  elStageTitle.textContent = state.activeCams.length === 1
+    ? `${state.activeCams[0].name} (${state.activeCams[0].ip})`
+    : `Viewing ${state.activeCams.length} cameras (every ${state.intervalSec}s)`;
+
+  state.activeCams.forEach((cam, idx) => {
+    const card = document.createElement("div");
+    card.className = "video-card";
+    card.dataset.idx = String(idx);
+
+    const img = document.createElement("img");
+    img.alt = `${cam.name} (${cam.ip})`;
+
+    const overlay = document.createElement("div");
+    overlay.className = "video-overlay";
+    overlay.innerHTML = `<span class="video-label">${cam.name} · ${cam.ip} (ch${cam.channel}) · <span class="frame-ts">loading...</span></span>`;
+
+    const closeBtn = document.createElement("button");
+    closeBtn.className = "video-close";
+    closeBtn.textContent = "✕";
+    closeBtn.onclick = () => {
+      state.activeCams.splice(idx, 1);
+      renderCameras();
+      renderStage();
+    };
+    overlay.appendChild(closeBtn);
+    card.appendChild(img);
+    card.appendChild(overlay);
+    elGridWrap.appendChild(card);
+  });
+
+  refreshAllFrames();
+  restartTimer();
+}
+
+async function loadNetworks(forceRefresh = false) {
+  elNetList.innerHTML = `<div class="empty">${forceRefresh ? "Rescanning MikroTik subnets..." : "Loading networks..."}</div>`;
+  try {
+    const resp = await fetch(forceRefresh ? "/api/refresh" : "/api/networks", { method: forceRefresh ? "POST" : "GET" });
+    const data = await resp.json();
+    state.networks = data.networks || [];
+    renderNetworks();
+    renderCameras();
+  } catch (err) {
+    elNetList.innerHTML = `<div class="empty">Error loading networks: ${err.message}</div>`;
+  }
+}
+
+document.querySelectorAll("[data-interval]").forEach(btn => {
+  btn.onclick = () => {
+    state.intervalSec = Number(btn.dataset.interval);
+    document.querySelectorAll("[data-interval]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (state.activeCams.length) {
+      elLivePill.textContent = `● EVERY ${state.intervalSec}s`;
+      restartTimer();
+    }
+  };
+});
+
+document.getElementById("camFilter").addEventListener("input", e => {
+  state.filter = e.target.value;
+  renderCameras();
+});
+document.getElementById("btnScan").onclick = () => loadNetworks(true);
+document.getElementById("btnSingle").onclick = () => {
+  state.mode = "single";
+  if (state.activeCams.length > 1) state.activeCams = [state.activeCams[0]];
+  document.getElementById("btnSingle").classList.add("active");
+  document.getElementById("btnQuad").classList.remove("active");
+  renderCameras(); renderStage();
+};
+document.getElementById("btnQuad").onclick = () => {
+  state.mode = "quad";
+  document.getElementById("btnQuad").classList.add("active");
+  document.getElementById("btnSingle").classList.remove("active");
+  renderStage();
+};
+elBtnRefresh.onclick = () => refreshAllFrames();
+elBtnStop.onclick = () => { state.activeCams = []; renderCameras(); renderStage(); };
+elBtnSnap.onclick = () => {
+  if (!state.activeCams.length) return;
+  window.open(snapUrl(state.activeCams[0]), "_blank");
+};
+elBtnFull.onclick = () => {
+  if (elGridWrap.requestFullscreen) elGridWrap.requestFullscreen();
+};
+document.getElementById("btnTheme").onclick = () => {
+  const html = document.documentElement;
+  html.setAttribute("data-theme", html.getAttribute("data-theme") === "dark" ? "light" : "dark");
+};
+
+loadNetworks(false);
+</script>
+</body>
+</html>

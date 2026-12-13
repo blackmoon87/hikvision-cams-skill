@@ -13,6 +13,6 @@ snapshots/
 __pycache__/
 *.py[cod]
 dist/
-hikvision-cams
-hikvision-cams.exe
+/hikvision-cams
+/hikvision-cams.exe
 .DS_Store

@@ -251,9 +251,27 @@ def main() -> int:
     user, password = hik.resolve_credentials(args)
     subnets = hik.resolve_subnets(args.subnets) or None
     inventory = CameraInventory(user=user, password=password, subnets_override=subnets)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(inventory))
 
-    print(f"Hikvision Frame Viewer running at http://{args.host}:{args.port} (ISAPI low-frame JPEG: 5s / 10s / 30s)")
+    class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+        allow_reuse_address = True
+
+    server = None
+    bound_port = args.port
+    for candidate_port in range(args.port, args.port + 20):
+        try:
+            server = ReusableThreadingHTTPServer((args.host, candidate_port), make_handler(inventory))
+            bound_port = candidate_port
+            break
+        except OSError as exc:
+            if exc.errno == 48 or exc.errno == 98:  # EADDRINUSE (macOS=48, Linux=98)
+                continue
+            raise
+    if server is None:
+        raise RuntimeError(f"No available port found in range {args.port}-{args.port + 19}")
+
+    if bound_port != args.port:
+        print(f"Port {args.port} was in use; bound to next available port {bound_port}.")
+    print(f"Hikvision Frame Viewer running at http://{args.host}:{bound_port} (ISAPI low-frame JPEG: 5s / 10s / 30s)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

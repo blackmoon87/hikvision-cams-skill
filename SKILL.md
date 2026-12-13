@@ -49,6 +49,7 @@ Zero-dependency macOS/Linux toolkit for discovering Hikvision IP cameras & NVRs 
   - Once provided, write them to `<skill_root>/.env` with `chmod 600` (`HIK_USER=...` and `HIK_PASS=...`) so future runs work automatically without passing secrets on the command line.
   - Never commit or push `.env` (it is excluded by `.gitignore`).
 - **Lockout Protection**: Hikvision devices temporarily lock accounts after ~5–7 failed login attempts. On `HTTP 401`, stop immediately and verify the password with the user — never brute-force.
+- **macOS Gatekeeper / Windows SmartScreen (Prebuilt Binary)**: When launching a downloaded release binary on macOS, clear the browser quarantine attribute first (`xattr -d com.apple.quarantine <binary> && chmod +x <binary>`) or instruct the user to click **System Settings → Privacy & Security → Open Anyway** (and **More info → Run anyway** on Windows).
 
 ---
 

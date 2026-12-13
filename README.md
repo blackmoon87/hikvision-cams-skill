@@ -27,6 +27,13 @@ Download the single executable for your OS from [**GitHub Releases**](https://gi
 
 *(Optional CLI flags for the binary: `--port 8765`, `--subnets 192.168.50,192.168.60,172.16.0`, `--no-open`, or place a `.env` file next to the binary).*
 
+> **First-Run OS Security Notice (Unsigned Open-Source Binary):**
+> - **macOS ("Apple could not verify...")**: Click **Done** → open **System Settings → Privacy & Security** → scroll down and click **Open Anyway** (one time only). Or in Terminal:
+>   ```bash
+>   xattr -d com.apple.quarantine ./hikvision-cams-macos-arm64 && chmod +x ./hikvision-cams-macos-arm64 && ./hikvision-cams-macos-arm64
+>   ```
+> - **Windows ("Windows protected your PC")**: Click **More info → Run anyway** (one time only).
+
 ---
 
 ### Alternative: Python CLI & AI Agent Skill
@@ -98,6 +105,13 @@ python3 scripts/live_server.py --port 8765
 4. اختر الشبكة من **Networks List** ثم اضغط أي كاميرا من **Cameras List** واختر سرعة التحديث **`5s` / `10s` / `30s`** وعرض `1x` أو `2x2`.
 
 *(خيارات اختيارية عند التشغيل: `--port 8765`، `--subnets 192.168.50,192.168.60,172.16.0`، `--no-open`، أو وضع ملف `.env` بجانب الملف التنفيذي).*
+
+> **ملاحظة أمنية لأول تشغيل فقط (ملف مفتوح المصدر غير موقّع بشهادة مدفوعة):**
+> - **على macOS (رسالة "Apple could not verify..."):** اضغط **Done** ← افتح **System Settings ← Privacy & Security** ← انزل للأسفل واضغط **Open Anyway** (مرة واحدة فقط). أو عبر أمر واحد في Terminal:
+>   ```bash
+>   xattr -d com.apple.quarantine ./hikvision-cams-macos-arm64 && chmod +x ./hikvision-cams-macos-arm64 && ./hikvision-cams-macos-arm64
+>   ```
+> - **على Windows (رسالة SmartScreen):** اضغط **More info ← Run anyway** (مرة واحدة فقط).
 
 ---
 

@@ -159,7 +159,29 @@ def make_handler(inventory: CameraInventory) -> type[BaseHTTPRequestHandler]:
             self.wfile.write(body)
 
         def do_POST(self) -> None:
-            if urllib.parse.urlparse(self.path).path == "/api/refresh":
+            path = urllib.parse.urlparse(self.path).path
+            if path == "/api/login":
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(min(length, 4096))
+                try:
+                    data = json.loads(raw.decode("utf-8"))
+                except json.JSONDecodeError:
+                    self.send_error(HTTPStatus.BAD_REQUEST)
+                    return
+                user = str(data.get("user", "")).strip()
+                pw = str(data.get("pass", ""))
+                subnets_raw = str(data.get("subnets", "")).strip()
+                if not user or not pw:
+                    self.send_error(HTTPStatus.BAD_REQUEST, "username and password required")
+                    return
+                inventory.user = user
+                inventory.password = pw
+                inventory.subnets_override = hik.resolve_subnets(subnets_raw) or None
+                with inventory._lock:
+                    inventory._networks = []
+                self._send_json({"ok": True})
+                return
+            if path == "/api/refresh":
                 self._send_json({"networks": inventory.get_networks(force_refresh=True)})
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
@@ -175,7 +197,17 @@ def make_handler(inventory: CameraInventory) -> type[BaseHTTPRequestHandler]:
                 self.wfile.write(html)
                 return
 
+            if parsed.path == "/api/status":
+                self._send_json({
+                    "authenticated": bool(inventory.user and inventory.password),
+                    "subnets": ",".join(inventory.subnets_override or []),
+                })
+                return
+
             if parsed.path == "/api/networks":
+                if not (inventory.user and inventory.password):
+                    self._send_json({"networks": [], "auth_required": True})
+                    return
                 self._send_json({"networks": inventory.get_networks(force_refresh=False)})
                 return
 
@@ -217,10 +249,6 @@ def main() -> int:
     args = parser.parse_args()
 
     user, password = hik.resolve_credentials(args)
-    if not user or not password:
-        print("Error: Provide credentials via --user/--pass, HIK_USER/HIK_PASS, or .env", file=sys.stderr)
-        return 2
-
     subnets = hik.resolve_subnets(args.subnets) or None
     inventory = CameraInventory(user=user, password=password, subnets_override=subnets)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(inventory))

@@ -7,182 +7,141 @@
 <a id="english"></a>
 ## English
 
-Standalone, **zero-dependency** Hikvision IP camera & NVR discovery CLI and lightweight local web viewer (`5s / 10s / 30s` low-frame JPEG refresh — no `ffmpeg` required). Auto-detects cameras across the local LAN (via Hikvision SADP multicast & port scanning) as well as MikroTik-routed subnets.
+Standalone, **zero-dependency** Hikvision IP camera & NVR viewer and discovery skill. Auto-detects cameras across the local LAN and MikroTik-routed subnets, with a lightweight **low-frame JPEG web viewer (`5s / 10s / 30s`)** featuring two side-by-side lists (**Networks List** + **Cameras List**) and zero `ffmpeg` required.
 
-### Contents
+### Main Launch Option (Recommended — No Python, No Go, No Setup)
+
+Download the single executable for your OS from [**GitHub Releases**](https://github.com/blackmoon87/hikvision-cams-skill/releases):
+
+| OS | File |
+|---|---|
+| **Windows (64-bit)** | `hikvision-cams-windows-amd64.exe` |
+| **macOS (Apple Silicon)** | `hikvision-cams-macos-arm64` |
+| **macOS (Intel)** | `hikvision-cams-macos-amd64` |
+| **Linux (64-bit)** | `hikvision-cams-linux-amd64` |
+
+1. **Double-click** the downloaded file (or run `./hikvision-cams-macos-arm64` in Terminal).
+2. Your browser opens automatically at `http://127.0.0.1:8765`.
+3. Enter your Hikvision **Username** and **Password** in the in-browser login popup (optional: specify subnets, or leave blank for full auto-detect).
+4. Choose a network from **Networks List**, click any camera in **Cameras List**, and pick **`5s` / `10s` / `30s`** refresh (`1x` or `2x2` grid).
+
+*(Optional CLI flags for the binary: `--port 8765`, `--subnets 192.168.50,192.168.60,172.16.0`, `--no-open`, or place a `.env` file next to the binary).*
+
+---
+
+### Alternative: Python CLI & AI Agent Skill
 
 | File | Description |
 |---|---|
 | `SKILL.md` | Agent skill definition, decision table, and first-run credential onboarding rules |
-| `scripts/hikvision_cams.py` | Zero-dependency Python 3 CLI (`stdlib` + `curl`) for discovery, NVR channel listing, live snapshots, and VLC RTSP launch |
-| `scripts/live_server.py` | Lightweight local web server (`127.0.0.1:8765`, zero `ffmpeg`) serving auto-refreshing ISAPI JPEG frames (`5s / 10s / 30s`) |
-| `web/index.html` | Self-contained web UI with two side-by-side lists (**Networks List** + **Cameras List**), `1x` / `2x2` view, search, and `5s / 10s / 30s` refresh |
+| `cmd/hikvision-cams/main.go` | Single-binary Go server (embeds `web/index.html`, built-in HTTP Digest Auth, auto-opens browser) |
+| `web/index.html` | Self-contained web UI (**Networks List** + **Cameras List**, in-browser Login modal, `5s / 10s / 30s`, `1x` / `2x2`) |
+| `scripts/hikvision_cams.py` | Zero-dependency Python 3 CLI (`stdlib` + `curl`) for SADP/subnet discovery, NVR channels, snapshots, and VLC |
+| `scripts/live_server.py` | Python fallback for the local low-frame web viewer (`127.0.0.1:8765`) |
 | `.env.example` | Credentials & optional subnets template (copy to `.env` — never commit `.env`) |
-| `install.sh` | One-command macOS/Linux installer into `~/.gemini/config/skills/hikvision-cams` + CLI symlinks |
-| `README.md` | Bilingual English & Arabic setup and usage guide |
+| `install.sh` | Installs the skill into `~/.gemini/config/skills/hikvision-cams` + CLI symlinks |
 
-### 1. Quick Setup (One Time)
-
+#### Quick Setup (Python / Agent)
 ```bash
 cd hikvision-cams-skill
 chmod +x install.sh scripts/hikvision_cams.py scripts/live_server.py
-cp .env.example .env
-chmod 600 .env
+cp .env.example .env && chmod 600 .env
+# Edit .env with HIK_USER and HIK_PASS (optional: HIK_SUBNETS)
 ```
 
-Edit `.env` and set your Hikvision credentials:
-```env
-HIK_USER=admin
-HIK_PASS=your_password_here
-
-# Optional: speed up discovery by listing /24 prefixes (leave commented for full auto-detect)
-# HIK_SUBNETS=192.168.50,192.168.60,172.16.0
-```
-
-*(Optional)* Install permanently as a global Antigravity / DoThat skill:
+#### CLI Commands
 ```bash
-./install.sh
-```
-
-### 2. Usage Commands
-
-#### A) Auto-Discover Cameras & NVRs (Local LAN + MikroTik Subnets)
-```bash
+# Auto-discover all cameras & NVRs (Local LAN + MikroTik subnets)
 python3 scripts/hikvision_cams.py discover
-
-# Or specify subnets and identify models/device types
 python3 scripts/hikvision_cams.py discover --subnets 192.168.50,192.168.60,172.16.0 --identify
-```
 
-#### B) List All Channels on an NVR
-```bash
+# List NVR channels
 python3 scripts/hikvision_cams.py channels --nvr 192.168.50.2
-```
 
-#### C) Capture a Live Snapshot (Direct Camera or NVR Proxy)
-```bash
-# Direct IP camera
+# Capture live snapshots (direct camera or automatic NVR proxy)
 python3 scripts/hikvision_cams.py snap --ip 192.168.50.10 --ch 101
-
-# Via NVR proxy (automatic fallback)
-python3 scripts/hikvision_cams.py snap --ip 192.168.60.249 --ch 101
-```
-
-#### D) Capture Multiple or All Channels from an NVR
-```bash
 python3 scripts/hikvision_cams.py snap-nvr --nvr 192.168.60.249 --channels 1,2,3
-python3 scripts/hikvision_cams.py snap-nvr --nvr 192.168.50.2 --all
-```
 
-#### E) Open Live RTSP Stream in VLC (macOS)
-```bash
+# Open RTSP stream in VLC (macOS)
 python3 scripts/hikvision_cams.py vlc --ip 192.168.50.10 --ch 101
-```
 
-#### F) Launch Local Low-Frame Web Viewer (`5s / 10s / 30s`)
-```bash
-# Full auto-detect across local LAN and MikroTik-routed subnets
+# Launch Python fallback web viewer
 python3 scripts/live_server.py --port 8765
-
-# Or restrict to specific subnets via --subnets (or HIK_SUBNETS in .env)
-python3 scripts/live_server.py --port 8765 --subnets 192.168.50,192.168.60,172.16.0
 ```
-Open `http://127.0.0.1:8765` in your browser. The page provides **Networks List** + **Cameras List**, `5s / 10s / 30s` auto-refresh, `1x` / `2x2` grid view, instant snapshot download, and fullscreen mode.
 
 ### Security Notes
-- Never hardcode passwords in `SKILL.md` or Python files — always use `.env` (`chmod 600`), environment variables (`HIK_USER` / `HIK_PASS`), or `--user` / `--pass`.
+- Never hardcode passwords in code or `SKILL.md`. Credentials entered in the web modal live in memory only.
 - `.env` and `snapshots/` are excluded via `.gitignore`.
-- On `HTTP 401`, stop and verify credentials to avoid Hikvision account lockout.
+- On `HTTP 401`, stop immediately and verify credentials to avoid Hikvision account lockout.
 
 ---
 
 <a id="العربية"></a>
 ## العربية
 
-مجلد مهارة متكامل ومستقل (**بدون أي مكتبات Python خارجية وبدون `ffmpeg`**) لاكتشاف كاميرات وأجهزة NVR من Hikvision تلقائياً عبر الشبكة المحلية وشبكات راوتر MikroTik الفرعية، وسحب لقطات حية (Snapshots) أو عرضها عبر سيرفر محلي خفيف بتحديث تلقائي (`5s / 10s / 30s`).
+أداة ومهارة مستقلة بالكامل (**بدون Python وبدون Go وبدون `ffmpeg`**) لاكتشاف كاميرات وأجهزة NVR من Hikvision تلقائياً عبر الشبكة المحلية وشبكات راوتر MikroTik الفرعية، مع واجهة ويب محلية خفيفة تعرض صور الكاميرات بتحديث تلقائي (**`5s` / `10s` / `30s`**) وقائمتين جنباً إلى جنب (**Networks List** + **Cameras List**).
 
-### محتويات المجلد
+### طريقة التشغيل الرئيسية (الموصى بها — ملف واحد بدون أي تثبيت)
+
+حمّل الملف الجاهز لنظامك مباشرةً من صفحة [**GitHub Releases**](https://github.com/blackmoon87/hikvision-cams-skill/releases):
+
+| النظام | اسم الملف |
+|---|---|
+| **Windows (64-bit)** | `hikvision-cams-windows-amd64.exe` |
+| **macOS (Apple Silicon)** | `hikvision-cams-macos-arm64` |
+| **macOS (Intel)** | `hikvision-cams-macos-amd64` |
+| **Linux (64-bit)** | `hikvision-cams-linux-amd64` |
+
+1. اضغط **دبل كليك** على الملف المحمّل (أو شغّله من الطرفية `./hikvision-cams-macos-arm64`).
+2. سيفتح متصفحك تلقائياً على `http://127.0.0.1:8765`.
+3. أدخل **اسم المستخدم وكلمة المرور** في نافذة الدخول داخل الصفحة (ويمكنك ترك حقل الشبكات فارغاً للاكتشاف التلقائي الكامل).
+4. اختر الشبكة من **Networks List** ثم اضغط أي كاميرا من **Cameras List** واختر سرعة التحديث **`5s` / `10s` / `30s`** وعرض `1x` أو `2x2`.
+
+*(خيارات اختيارية عند التشغيل: `--port 8765`، `--subnets 192.168.50,192.168.60,172.16.0`، `--no-open`، أو وضع ملف `.env` بجانب الملف التنفيذي).*
+
+---
+
+### البديل: أوامر Python ومهارة الوكيل الذكي
 
 | الملف | الوظيفة |
 |---|---|
 | `SKILL.md` | ملف تعريف المهارة وجدول القرار وقواعد طلب بيانات الدخول لأي وكيل ذكي |
-| `scripts/hikvision_cams.py` | الأداة التنفيذية (`Python 3 stdlib` + `curl`) للاكتشاف وعرض القنوات وسحب اللقطات وفتح VLC |
-| `scripts/live_server.py` | سيرفر محلي خفيف (`127.0.0.1:8765`) بدون `ffmpeg` لعرض صور الكاميرات الحية بتحديث `5s / 10s / 30s` |
-| `web/index.html` | واجهة العرض بقائمتين: **Networks List (قائمة الشبكات)** + **Cameras List (قائمة الكاميرات)** مع عرض فردي `1x` أو شبكي `2x2` |
-| `.env.example` | قالب بيانات الدخول والشبكات الاختيارية (يُنسخ إلى `.env` ولا يُرفع أبداً إلى Git) |
-| `install.sh` | سكربت تثبيت تلقائي للمهارة في `~/.gemini/config/skills/hikvision-cams` وربط أوامر الـ CLI |
-| `README.md` | دليل الإعداد والاستخدام باللغتين الإنجليزية والعربية |
+| `cmd/hikvision-cams/main.go` | تطبيق Go المستقل (يدمج `web/index.html` ويدعم HTTP Digest ويفتح المتصفح تلقائياً) |
+| `web/index.html` | واجهة العرض (**Networks List** + **Cameras List** + نافذة الدخول + `5s / 10s / 30s` + `1x` / `2x2`) |
+| `scripts/hikvision_cams.py` | أداة Python 3 مستقلة (`stdlib` + `curl`) للاكتشاف وعرض القنوات وسحب اللقطات وفتح VLC |
+| `scripts/live_server.py` | البديل بلغة Python للسيرفر المحلي (`127.0.0.1:8765`) |
+| `.env.example` | قالب بيانات الدخول والشبكات الاختيارية (يُنسخ إلى `.env` ولا يُرفع إلى Git أبداً) |
+| `install.sh` | تثبيت المهارة في `~/.gemini/config/skills/hikvision-cams` وربط أوامر الـ CLI |
 
-### 1. الإعداد السريع (مرة واحدة)
-
+#### الإعداد السريع (Python / للوكيل الذكي)
 ```bash
 cd hikvision-cams-skill
 chmod +x install.sh scripts/hikvision_cams.py scripts/live_server.py
-cp .env.example .env
-chmod 600 .env
+cp .env.example .env && chmod 600 .env
+# ضع HIK_USER و HIK_PASS داخل .env (واختيارياً HIK_SUBNETS)
 ```
 
-افتح ملف `.env` وضع بيانات الدخول الخاصة بك:
-```env
-HIK_USER=admin
-HIK_PASS=كلمة_المرور_هنا
-
-# اختياري: لتسريع الاكتشاف حدّد الشبكات (اتركه معلقاً للاكتشاف التلقائي الكامل)
-# HIK_SUBNETS=192.168.50,192.168.60,172.16.0
-```
-
-*(اختياري)* لتثبيت المهارة بشكل دائم في Antigravity / DoThat:
+#### أوامر الـ CLI
 ```bash
-./install.sh
-```
-
-### 2. أوامر الاستخدام
-
-#### أ) الاكتشاف التلقائي لكل الكاميرات وأجهزة NVR (المحلية + شبكات MikroTik)
-```bash
+# اكتشاف تلقائي لكل الكاميرات وأجهزة NVR (المحلية + MikroTik)
 python3 scripts/hikvision_cams.py discover
-
-# أو تحديد شبكات معينة مع عرض نوع وموديل كل جهاز
 python3 scripts/hikvision_cams.py discover --subnets 192.168.50,192.168.60,172.16.0 --identify
-```
 
-#### ب) عرض جميع القنوات المربوطة على NVR
-```bash
+# عرض قنوات NVR
 python3 scripts/hikvision_cams.py channels --nvr 192.168.50.2
-```
 
-#### ج) التقاط صورة حية (Snapshot) من كاميرا واحدة أو قناة NVR
-```bash
-# من كاميرا مباشرة
+# التقاط صورة حية (مباشر أو عبر NVR Proxy تلقائياً)
 python3 scripts/hikvision_cams.py snap --ip 192.168.50.10 --ch 101
-
-# من قناة NVR عبر البروكسي (تلقائياً)
-python3 scripts/hikvision_cams.py snap --ip 192.168.60.249 --ch 101
-```
-
-#### د) التقاط صور حية من عدة قنوات أو جميع قنوات NVR دفعة واحدة
-```bash
 python3 scripts/hikvision_cams.py snap-nvr --nvr 192.168.60.249 --channels 1,2,3
-python3 scripts/hikvision_cams.py snap-nvr --nvr 192.168.50.2 --all
-```
 
-#### هـ) فتح البث المباشر في VLC
-```bash
+# فتح البث المباشر في VLC
 python3 scripts/hikvision_cams.py vlc --ip 192.168.50.10 --ch 101
-```
 
-#### و) تشغيل السيرفر المحلي للعرض الخفيف (قائمة الشبكات + قائمة الكاميرات)
-```bash
-# اكتشاف تلقائي كامل للشبكة المحلية وشبكات MikroTik
+# تشغيل بديل Python للواجهة المحلية
 python3 scripts/live_server.py --port 8765
-
-# أو تحديد شبكات معينة لتسريع التحميل عبر --subnets (أو HIK_SUBNETS في .env)
-python3 scripts/live_server.py --port 8765 --subnets 192.168.50,192.168.60,172.16.0
 ```
-ثم افتح المتصفح على: `http://127.0.0.1:8765`
-- تحتوي الصفحة على قائمتين جنباً إلى جنب: **Networks List** و**Cameras List**، مع تحديث تلقائي **`5s / 10s / 30s`** وعرض فردي (`1x`) أو شبكي (`2x2`).
 
 ### ملاحظات أمنية
-- لا تحفظ كلمة المرور داخل `SKILL.md` أو الكود أبداً — استخدم `.env` (بصلاحية `600`) أو متغيرات البيئة `HIK_USER` / `HIK_PASS` أو الخيارين `--user` / `--pass`.
-- ملفات `.env` و`snapshots/` مستثناة تلقائياً في `.gitignore`.
-- عند ظهور خطأ `HTTP 401` توقف فوراً وتأكد من كلمة المرور لتفادي القفل المؤقت في أجهزة Hikvision.
+- لا تُحفظ أي كلمة مرور داخل الكود أو `SKILL.md`؛ بيانات الدخول المُدخلة عبر المتصفح تبقى في الذاكرة فقط.
+- ملفات `.env` و`snapshots/` مستثناة تلقائياً عبر `.gitignore`.
+- عند ظهور `HTTP 401` توقف فوراً وتأكد من كلمة المرور لتفادي القفل المؤقت في أجهزة Hikvision.

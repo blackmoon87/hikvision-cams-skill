@@ -28,6 +28,8 @@ Zero-dependency macOS/Linux toolkit for discovering Hikvision IP cameras & NVRs 
 
 | Situation | Command |
 |---|---|
+| **Main Launch Option (Zero Python / Zero Go)**: Run prebuilt single binary from GitHub Releases (auto-opens browser + in-browser Login) | `./hikvision-cams-macos-arm64` (or `hikvision-cams-windows-amd64.exe`) → `http://127.0.0.1:8765` |
+| Start local Low-Frame Image Viewer via Python fallback (`5s / 10s / 30s`, Networks List + Cameras List) | `python3 scripts/live_server.py` (or add `--subnets 192.168.50,192.168.60,172.16.0`) → `http://127.0.0.1:8765` |
 | Discover all cameras/NVRs on local LAN + MikroTik routed subnets | `python3 scripts/hikvision_cams.py discover` |
 | Discover cameras on specific subnets only | `python3 scripts/hikvision_cams.py discover --subnets 192.168.50,192.168.60,172.16.0` |
 | List all cameras/channels attached to an NVR | `python3 scripts/hikvision_cams.py channels --nvr <NVR_IP>` |

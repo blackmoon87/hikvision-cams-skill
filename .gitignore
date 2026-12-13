@@ -9,7 +9,10 @@ snapshots/
 *.jpeg
 *.png
 
-# Python & macOS artifacts
+# Python, Go & macOS artifacts
 __pycache__/
 *.py[cod]
+dist/
+hikvision-cams
+hikvision-cams.exe
 .DS_Store
